@@ -46,30 +46,6 @@ static int do_fscreen(std::string output = "HDMI-A-1") {
   system(("wl-copy < \"" + f + "\"").c_str());
   return 0;
 }
-static int do_autostart() {
-  system("justbar >/dev/null 2>&1 &");
-  system("mako >/dev/null 2>&1 &");
-  system("wbg ~/Pictures/Wallpapers/monoforest.png >/dev/null 2>&1 &");
-  system("foot --server >/dev/null 2>&1 &");
-  system("wlr-randr --output HDMI-A-1 --mode 1920x1080@119.878998Hz >/dev/null "
-         "2>&1 &");
-  system("wl-clip-persist --clipboard regular --reconnect-tries 0 >/dev/null "
-         "2>&1 &");
-  system("wl-paste --type text --watch cliphist store >/dev/null 2>&1 &");
-  return 0;
-}
-static int do_launch() {
-  setenv("XCURSOR_THEME", "Future-dark Cursors", 1);
-  setenv("XCURSOR_SIZE", "24", 1);
-  setenv("XDG_CURRENT_DESKTOP", "weebwl", 1);
-  setenv("XDG_SESSION_TYPE", "wayland", 1);
-  setenv("DBUS_SESSION_BUS_ADDRESS",
-         ("unix:path=/run/user/" + std::to_string(getuid()) + "/bus").c_str(),
-         1);
-  setenv("WLR_RENDERER", "gles2", 1);
-  execlp("jr","jr", "weebwl", "-s", "jm system autostart",nullptr);
-  return 127;
-}
 
 static int do_power() {
   FILE *p = popen(
@@ -161,6 +137,15 @@ static int do_vol(char action = '\0') {
 
   return 0;
 }
+
+static int do_brightness(char action = '\0') {
+  if (action == 'u')
+    system("brightnessctl set +10%");
+  if (action == 'd')
+    system("brightnessctl set 10%-");
+  return 0;
+}
+
 static int do_wallpaper() {
   std::string dir = std::string(getenv("HOME")) + "/Pictures/Wallpapers";
   FILE *p = popen(("find '" + dir +
@@ -205,6 +190,12 @@ int main(int argc, char **argv) {
     else
       return do_vol();
   }
+  if (action == "brightness") {
+    if (argument == "up")
+      return do_brightness('u');
+    if (argument == "down")
+      return do_brightness('d');
+  }
   if (action == "screen") {
     if (argument == "full")
       return do_fscreen(extrarg);
@@ -220,12 +211,6 @@ int main(int argc, char **argv) {
       return do_power();
     if (argument == "powerprofile")
       return do_powerprofile();
-  }
-  if (action == "system") {
-    if (argument == "launch")
-      return do_launch();
-    if (argument == "autostart")
-      return do_autostart();
   }
   return 1;
 }
