@@ -2,6 +2,8 @@
 #include <cstdlib>
 #include <unistd.h>
 #include "rofi-wrapper.h"
+#include "json.hpp"
+#include "httplib.h"
 
 
 
