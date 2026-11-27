@@ -54,7 +54,7 @@ bool rofi_menu(const std::string &prompt, const std::vector<MenuItem> &items,
   int st = 0;
   std::string sel = rofi(prompt, labels, "-format i " + args, &st);
   if (st == 10) {
-    execlp("jr", "jr", "menu", nullptr);
+    execlp("jm", "jm", "menu", nullptr);
     exit(0);
   }
   if (sel.empty())

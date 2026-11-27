@@ -1,3 +1,4 @@
+#include <filesystem>
 #include <cstdlib>
 #include <unistd.h>
 #include "rofi-wrapper.h"
@@ -54,6 +55,23 @@ static int do_vol(){
     }
 }
 
+static int do_recording(){
+    for(;;){
+        if(!std::filesystem::exists("/tmp/jm-recording")){
+            if(!rofi_menu(
+                "Not Recording...",
+                {{"Start Recording without audio", [] {system("wf-recorder & touch /tmp/jm-recording");}},
+                {"Start Recording with audio", [] {system("wf-recorder --audio='$(pactl get-default-sink).monitor' & touch /tmp/jm-recording");}}},
+                NOINPUT))
+                return 0;
+        } else if(!rofi_menu(
+            "Recording...",
+            {{"Stop Recording", [] {system("pkill -INT wf-recorder; rm /tmp/jm-recording");}}},
+            NOINPUT))
+            return 0;
+    }
+}
+
 static int do_app() {
     return system("rofi -show drun");
 }
@@ -74,11 +92,12 @@ static int do_menu() {
     return !rofi_menu(
         "Menu",
         {
-            {"Session Menu", [] { execlp("jr", "jr", "menu", "power", (char *)nullptr); }},
-            {"Media Control", [] { execlp("jr", "jr", "menu", "media", (char *)nullptr); }},
-            {"Volume Control", [] { execlp("jr", "jr", "menu", "vol", (char *)nullptr); }},
-            {"App Launcher", [] { execlp("jr", "jr", "menu", "app", (char *)nullptr); }},
-            {"Terminal Apps", [] { execlp("jr", "jr", "menu", "term", (char *)nullptr); }},
+            {"Session Menu", [] { execlp("jm", "jm", "menu", "power", (char *)nullptr); }},
+            {"Media Control", [] { execlp("jm", "jm", "menu", "media", (char *)nullptr); }},
+            {"Volume Control", [] { execlp("jm", "jm", "menu", "vol", (char *)nullptr); }},
+            {"App Launcher", [] { execlp("jm", "jm", "menu", "app", (char *)nullptr); }},
+            {"Terminal Apps", [] { execlp("jm", "jm", "menu", "term", (char *)nullptr); }},
+            {"Screen Recording", [] { execlp("jm", "jm", "menu", "record", (char *)nullptr); }},
         },
     NOINPUT);
 }
@@ -111,6 +130,8 @@ int main(int argc, char **argv) {
         return do_term();
     if(argument == "vol")
         return do_vol();
+    if(argument == "record")
+        return do_recording();
   }
   return 1;
 }

@@ -13,7 +13,7 @@
       buildPhase = "make";
       installPhase = ''
         runHook preInstall
-        install -Dm755 jm $out/bin/jr
+        install -Dm755 jm $out/bin/jm
         runHook postInstall
       '';
     };
