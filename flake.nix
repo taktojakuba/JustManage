@@ -1,8 +1,6 @@
 {
-  description = "JustManage manage your system actions";
-
+  description = "just manage ";
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-
   outputs = { self, nixpkgs }: let
     system = "x86_64-linux";
     pkgs = nixpkgs.legacyPackages.${system};
@@ -15,9 +13,10 @@
       buildPhase = "make";
       installPhase = ''
         runHook preInstall
-        install -Dm755 jm $out/bin/jm
+        install -Dm755 jm $out/bin/jr
         runHook postInstall
       '';
     };
   };
 }
+

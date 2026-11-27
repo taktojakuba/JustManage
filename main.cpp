@@ -1,168 +1,86 @@
-#include <cstdio>
 #include <cstdlib>
-#include <cstring>
-#include <ctime>
-#include <fstream>
-#include <string>
 #include <unistd.h>
+#include "rofi-wrapper.h"
 
-static std::string run(const std::string &cmd) {
-  char buf[64] = {};
-  FILE *p = popen(cmd.c_str(), "r");
-  fgets(buf, sizeof buf, p);
-  pclose(p);
-  return buf;
-}
 
-static int do_editor() {
-  FILE *p = popen("printf 'VSC\\nNvim\\nOpenProject-VSC\\nOpenProject-NVIM' | "
-                  "rofi -dmenu -p Editor",
-                  "r");
-  char buf[32];
-  if (!fgets(buf, sizeof buf, p))
-    return 1;
-  std::string c = buf;
-  c.pop_back();
-
-  if (c == "VSC")
-    system("code");
-  else if (c == "Nvim")
-    system("foot -e nvim");
-  return 0;
-}
-
-static int do_fscreen(std::string output = "HDMI-A-1") {
-  char ts[32];
-  time_t t = time(nullptr);
-  strftime(ts, sizeof ts, "%F_%H-%M-%S", localtime(&t));
-  std::string f =
-      std::string(getenv("HOME")) + "/Pictures/Screenshots/" + ts + ".png";
-
-  std::string cmd = "grim -o \"" + output + "\" \"" + f + "\"";
-  if (system(cmd.c_str()))
-    return 1;
-
-  system(("notify-send -u low 'Screenshot saved' \"" + f + "\"").c_str());
-  system(("wl-copy < \"" + f + "\"").c_str());
-  return 0;
-}
 
 static int do_power() {
-  FILE *p = popen(
-      "printf 'Shutdown\\nReboot\\nLogout\\nSuspend' | rofi -dmenu -p Power",
-      "r");
-  char buf[32];
-  if (!fgets(buf, sizeof buf, p))
-    return 1;
-  std::string c = buf;
-  c.pop_back();
-
-  if (c == "Shutdown")
-    system("shutdown now");
-  else if (c == "Reboot")
-    system("reboot");
-  else if (c == "Logout")
-    system("loginctl terminate-user $USER");
-  else if (c == "Suspend")
-    system("loginctl suspend");
-  return 0;
+  return !rofi_menu(
+      "Power",
+      {
+       {"Shutdown", [] { system("shutdown now"); }},
+       {"Reboot", [] { system("reboot"); }},
+       {"Logout", [] { system("loginctl terminate-user $USER"); }},
+       {"Suspend", [] { system("loginctl suspend"); }}
+      },
+      NOINPUT);
 }
 
-static int do_powerprofile() {
-  FILE *p = popen("printf 'power-saver\\nbalanced\\nperformance' | rofi -dmenu "
-                  "-p Power-Profile",
-                  "r");
-  char buf[32];
-  if (!fgets(buf, sizeof buf, p))
-    return 1;
-  std::string c = buf;
-  c.pop_back();
-
-  if (c == "power-saver")
-    system("powerprofilesctl set power-saver");
-  else if (c == "balanced")
-    system("powerprofilesctl set balanced");
-  else if (c == "performance")
-    system("powerprofilesctl set performance");
-  return 0;
-}
-
-static int do_sscreen() {
-  char ts[32];
-  time_t t = time(nullptr);
-  strftime(ts, sizeof ts, "%F_%H-%M-%S", localtime(&t));
-  std::string f =
-      std::string(getenv("HOME")) + "/Pictures/Screenshots/" + ts + ".png";
-
-  if (system(("grim -g \"$(slurp)\" \"" + f + "\"").c_str()))
-    return 1;
-  system(("notify-send -u low 'Screenshot saved' \"" + f + "\"").c_str());
-  system(("wl-copy < \"" + f + "\"").c_str());
-  return 0;
-}
-static int do_vol(char action = '\0') {
-  const char *id_file = "/tmp/volume-notify-id";
-
-  if (action == 'd') {
-    system("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-");
-  } else if (action == 'u') {
-    system("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+");
-  } else if (action == '\0') {
-    system("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle");
-  } else {
-    return -1;
+static int do_media() {
+  for (;;) {
+    std::string info =
+        sh("playerctl metadata --format '{{artist}} - {{title}}'");
+    if (info.empty()) {
+      rofi_msg("No player running");
+      return 1;
+    }
+    if (!rofi_menu(
+            info,
+            {{"Play/Pause", [] { system("playerctl play-pause"); }},
+             {"Next", [] { system("playerctl next"); }},
+             {"Previous", [] { system("playerctl previous"); }},
+             {"Stop", [] { system("playerctl stop"); }}},
+            NOINPUT))
+      return 0;
   }
-
-  std::string status = run("wpctl get-volume @DEFAULT_AUDIO_SINK@");
-  std::string msg;
-
-  if (status.find("MUTED") != std::string::npos) {
-    msg = "Muted";
-  } else {
-    double v = 0;
-    sscanf(status.c_str(), "Volume: %lf", &v);
-    msg = "Volume " + std::to_string((int)(v * 100)) + "%";
-  }
-
-  std::string id;
-  std::ifstream(id_file) >> id;
-
-  std::string cmd = "notify-send -u low -p ";
-  if (!id.empty())
-    cmd += "-r " + id + " ";
-  cmd += "'Audio " + msg + "'";
-
-  std::string notification_id = run(cmd);
-  std::ofstream(id_file) << notification_id;
-
-  return 0;
 }
 
-static int do_brightness(char action = '\0') {
-  if (action == 'u')
-    system("brightnessctl set +10%");
-  if (action == 'd')
-    system("brightnessctl set 10%-");
-  return 0;
+static int do_vol(){
+    for(;;){
+        std::string info = sh("wpctl get-volume @DEFAULT_AUDIO_SINK@");
+        if (info.empty()){
+            rofi_msg("Cant acces Volume level");
+            return 1;
+        }
+        if(!rofi_menu(
+            info,
+            {
+                {"Decrease Volume", [] {system("wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.1-");}},
+                {"Increase Volume", [] {system("wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.1+");}},
+                {"Mute Volume", [] {system("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle");}},
+            },
+        NOINPUT))
+        return 0;
+    }
 }
 
-static int do_wallpaper() {
-  std::string dir = std::string(getenv("HOME")) + "/Pictures/Wallpapers";
-  FILE *p = popen(("find '" + dir +
-                   "' -maxdepth 1 -type f \\( -name '*.jpg' -o -name '*.jpeg' "
-                   "-o -name '*.png' -o -name '*.webp' \\) -printf '%f\\n' | "
-                   "sort | rofi -dmenu -p Wallpaper")
-                      .c_str(),
-                  "r");
-  char buf[256];
-  if (!fgets(buf, sizeof buf, p))
-    return 1;
-  std::string w = buf;
-  w.pop_back();
+static int do_app() {
+    return system("rofi -show drun");
+}
+static int do_term() {
+    return !rofi_menu(
+        "Terminal Apps",
+        {
+            {"Btop", [] { execlp("weebst", "weebst", "btop", (char *)nullptr); }},
+            {"Cava", [] { execlp("weebst", "weebst", "cava", (char *)nullptr); }},
+            {"Ytm", [] { execlp("weebst", "weebst", "ytm", (char *)nullptr); }},
+            {"Nvim", [] { execlp("weebst", "weebst", "nvim", (char *)nullptr); }},
+            {"Yazi", [] { execlp("weebst", "weebst", "yazi", (char *)nullptr); }},
+        },
+    NOINPUT);
+}
 
-  system("pkill wbg 2>/dev/null");
-  system(("wbg -s '" + dir + "/" + w + "' >/dev/null 2>&1 &").c_str());
-  return 0;
+static int do_menu() {
+    return !rofi_menu(
+        "Menu",
+        {
+            {"Session Menu", [] { execlp("jr", "jr", "menu", "power", (char *)nullptr); }},
+            {"Media Control", [] { execlp("jr", "jr", "menu", "media", (char *)nullptr); }},
+            {"Volume Control", [] { execlp("jr", "jr", "menu", "vol", (char *)nullptr); }},
+            {"App Launcher", [] { execlp("jr", "jr", "menu", "app", (char *)nullptr); }},
+            {"Terminal Apps", [] { execlp("jr", "jr", "menu", "term", (char *)nullptr); }},
+        },
+    NOINPUT);
 }
 
 int main(int argc, char **argv) {
@@ -180,37 +98,19 @@ int main(int argc, char **argv) {
   } else {
     return 1;
   }
-  if (action == "vol") {
-    if (argument == "up")
-      return do_vol('u');
-    if (argument == "down")
-      return do_vol('d');
-    if (argument == "mute")
-      return do_vol();
-    else
-      return do_vol();
-  }
-  if (action == "brightness") {
-    if (argument == "up")
-      return do_brightness('u');
-    if (argument == "down")
-      return do_brightness('d');
-  }
-  if (action == "screen") {
-    if (argument == "full")
-      return do_fscreen(extrarg);
-    if (argument == "select")
-      return do_sscreen();
-  }
   if (action == "menu") {
-    if (argument == "editor")
-      return do_editor();
-    if (argument == "wallpaper")
-      return do_wallpaper();
+    if(argument.empty())
+            return do_menu();
     if (argument == "power")
       return do_power();
-    if (argument == "powerprofile")
-      return do_powerprofile();
+    if (argument == "media")
+      return do_media();
+    if(argument == "app")
+        return do_app();
+    if(argument == "term")
+        return do_term();
+    if(argument == "vol")
+        return do_vol();
   }
   return 1;
 }
