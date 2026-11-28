@@ -9,7 +9,8 @@
       pname = "jm";
       version = "0.1.0";
       src = self;
-      buildInputs = [ pkgs.stdenv.cc ];
+      nativeBuildInputs = [ pkgs.pkg-config ];
+      buildInputs = [ pkgs.gtk4 pkgs.gtk4-layer-shell ];
       buildPhase = "make";
       installPhase = ''
         runHook preInstall
@@ -19,4 +20,3 @@
     };
   };
 }
-

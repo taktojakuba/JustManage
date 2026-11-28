@@ -1,4 +1,3 @@
-flags = -std=c++17 -O2 -march=native -flto -DNDEBUG -s
+jm: main.cpp gtk-wrapper.h
+	$(CXX) -o $@ $< $(shell pkg-config --cflags --libs gtk4 gtk4-layer-shell-0)
 
-jm: main.cpp rofi-wrapper.cpp rofi-wrapper.h
-	g++ -o $@ main.cpp rofi-wrapper.cpp $(flags)
