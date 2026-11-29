@@ -14,9 +14,10 @@ inline constexpr const char *NOINPUT =
 using MenuItem = std::pair<std::string, std::function<void()>>;
 
 std::string sh(const std::string &cmd, int *status = nullptr);
+bool copy_to_clip(const std::string &text);
 std::string quote(const std::string &s);
 std::string rofi(const std::string &prompt,const std::vector<std::string> &items,const std::string &args = "", int *status = nullptr);
 std::string rofi_noinput(const std::string &prompt,const std::vector<std::string> &items,const std::string &args = "");
-std::string rofi_input(const std::string &prompt);
+std::string rofi_input(const std::string &prompt, const bool ispassword);
 void rofi_msg(const std::string &msg);
 bool rofi_menu(const std::string &prompt, const std::vector<MenuItem> &items,const std::string &args = "");

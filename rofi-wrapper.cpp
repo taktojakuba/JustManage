@@ -18,6 +18,15 @@ std::string sh(const std::string &cmd, int *status) {
   return out;
 }
 
+bool copy_to_clip(const std::string &text) {
+    if (FILE *p = popen("wl-copy", "w")) {
+        size_t written = fwrite(text.data(), 1, text.size(), p);
+        int r = pclose(p);
+        return written == text.size() && WEXITSTATUS(r) == 0;
+    }
+    return false;
+}
+
 std::string quote(const std::string &s) {
   std::string r = "'";
   for (char c : s)
@@ -40,8 +49,10 @@ std::string rofi_noinput(const std::string &prompt,
   return rofi(prompt, items, NOINPUT + (" " + args));
 }
 
-std::string rofi_input(const std::string &prompt) {
-  return sh("rofi -dmenu -l 0 -p " + quote(prompt) + " < /dev/null");
+std::string rofi_input(const std::string &prompt, const bool ispassword) {
+    const std::string pass_flag = ispassword ? " -password " : "";
+    return sh("rofi -dmenu -theme-str 'listview { enabled: false; }'" + pass_flag +
+            "-p " + quote(prompt) + " < /dev/null");
 }
 
 void rofi_msg(const std::string &msg) { sh("rofi -e " + quote(msg)); }

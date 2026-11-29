@@ -1,9 +1,13 @@
 #include <filesystem>
 #include <cstdlib>
 #include <unistd.h>
+#include <chrono>
+#include <thread>
 #include "rofi-wrapper.h"
+#include "json.hpp"
+#include "httplib.h"
 
-
+using nlohmann::json;
 
 static int do_power() {
   return !rofi_menu(
@@ -88,6 +92,89 @@ static int do_term() {
     NOINPUT);
 }
 
+static int do_bitwarden() {
+    const std::string host = "127.0.0.1";
+    const std::string port = "8087";
+    httplib::Client cli("http://" + host + ":" + port); 
+    cli.set_read_timeout(5, 0);
+
+    httplib::Result res = cli.Get("/status");
+
+    if (!res || res->status != 200) {
+        int status = 0;
+        sh("bw serve --hostname " + host + " --port " + port + " >/dev/null 2>&1 &", &status);
+        if (status != 0) return 1;
+
+        bool ready = false;
+        for (int i = 0; i < 50; ++i) {
+            res = cli.Get("/status");
+            if (res && res->status == 200) {
+                ready = true;
+                break;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        }
+
+        if (!ready) {
+            return 1;
+        }
+    }
+
+    
+    json status_body = json::parse(res->body, nullptr, false);
+    if (status_body.is_discarded()) return 1;
+
+    std::string vault_status = "";
+    if (status_body.contains("data") && status_body["data"].contains("template")) {
+        vault_status = status_body["data"]["template"].value("status", "");
+    }
+    
+    if (vault_status != "unlocked") {
+        const std::string master_pass = rofi_input("", true);
+        if (master_pass == "") return 1;
+
+        json payload = {{"password", master_pass}};
+        res = cli.Post("/unlock", payload.dump(), "application/json");
+
+        if (!res || res->status != 200) return 1;
+
+        json unlock_body = json::parse(res->body, nullptr, false);
+        if (unlock_body.is_discarded()) return 1;
+
+        const bool unlocked = unlock_body.value("success", false);
+        if (!unlocked) return 1;
+    }
+
+    res = cli.Get("/list/object/items");
+    if (!res || res->status != 200) return 1;
+
+    json items_body = json::parse(res->body, nullptr, false);
+    if (items_body.is_discarded()) return 1;
+
+    std::vector<MenuItem> logins;
+    for (const auto &item : items_body["data"]["data"]) {
+        if (item.value("type", 0) != 1 || !item["login"].is_object()) continue;
+        const auto &login = item["login"];
+        if (!login["password"].is_string() || login["password"] == "") continue;
+        
+        const std::string item_id = item.value("id", "");
+        logins.push_back({
+            item.value("name", "") + "(" + login.value("username", "") + ")",
+            [item_id, &cli] {
+                if (auto res = cli.Get("/object/password/" + item_id)) {
+                    if (res->status == 200) {
+                        json pass_body = json::parse(res->body, nullptr, false);
+                        if (!pass_body.is_discarded() && pass_body["data"]["data"].is_string())
+                            copy_to_clip(pass_body["data"]["data"]);
+                    }
+                }
+            }
+        });
+    }
+
+    return !rofi_menu("", logins);
+}
+
 static int do_menu() {
     return !rofi_menu(
         "Menu",
@@ -98,6 +185,7 @@ static int do_menu() {
             {"App Launcher", [] { execlp("jm", "jm", "menu", "app", (char *)nullptr); }},
             {"Terminal Apps", [] { execlp("jm", "jm", "menu", "term", (char *)nullptr); }},
             {"Screen Recording", [] { execlp("jm", "jm", "menu", "record", (char *)nullptr); }},
+            {"Passwords", [] { execlp("jm", "jm", "menu", "password", (char *)nullptr); }},
         },
     NOINPUT);
 }
@@ -132,6 +220,8 @@ int main(int argc, char **argv) {
         return do_vol();
     if(argument == "record")
         return do_recording();
+    if(argument == "password")
+        return do_bitwarden();
   }
   return 1;
 }
