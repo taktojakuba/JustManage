@@ -14,24 +14,8 @@ static std::string run(const std::string &cmd) {
   return buf;
 }
 
-static int do_editor() {
-  FILE *p = popen("printf 'VSC\\nNvim\\nOpenProject-VSC\\nOpenProject-NVIM' | "
-                  "rofi -dmenu -p Editor",
-                  "r");
-  char buf[32];
-  if (!fgets(buf, sizeof buf, p))
-    return 1;
-  std::string c = buf;
-  c.pop_back();
 
-  if (c == "VSC")
-    system("code");
-  else if (c == "Nvim")
-    system("foot -e nvim");
-  return 0;
-}
-
-static int do_fscreen(std::string output = "HDMI-A-1") {
+static int do_fscreen(std::string output = "eDP-1") {
   char ts[32];
   time_t t = time(nullptr);
   strftime(ts, sizeof ts, "%F_%H-%M-%S", localtime(&t));
@@ -49,7 +33,7 @@ static int do_fscreen(std::string output = "HDMI-A-1") {
 
 static int do_power() {
   FILE *p = popen(
-      "printf 'Shutdown\\nReboot\\nLogout\\nSuspend' | rofi -dmenu -p Power",
+      "printf 'Shutdown\\nReboot\\nLogout\\nSuspend\\nLock' | rofi -dmenu -p Power",
       "r");
   char buf[32];
   if (!fgets(buf, sizeof buf, p))
@@ -65,6 +49,8 @@ static int do_power() {
     system("loginctl terminate-user $USER");
   else if (c == "Suspend")
     system("loginctl suspend");
+  else if (c == "Lock")
+    system("swaylock -f");
   return 0;
 }
 
@@ -79,11 +65,11 @@ static int do_powerprofile() {
   c.pop_back();
 
   if (c == "power-saver")
-    system("powerprofilesctl set power-saver");
+    system("tuned-adm profile laptop-battery-powersave ");
   else if (c == "balanced")
-    system("powerprofilesctl set balanced");
+    system("tuned-adm profile balanced-battery");
   else if (c == "performance")
-    system("powerprofilesctl set performance");
+    system("tuned-adm profile balanced");
   return 0;
 }
 
@@ -203,8 +189,6 @@ int main(int argc, char **argv) {
       return do_sscreen();
   }
   if (action == "menu") {
-    if (argument == "editor")
-      return do_editor();
     if (argument == "wallpaper")
       return do_wallpaper();
     if (argument == "power")
